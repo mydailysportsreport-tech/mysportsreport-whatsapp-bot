@@ -231,8 +231,9 @@ def parse_message(user_message, conversation_history=None, session_context=""):
 
     try:
         response = client.messages.create(
-            model="claude-sonnet-4-20250514",
+            model="claude-sonnet-5",
             max_tokens=1024,
+            thinking={"type": "disabled"},
             system=system,
             messages=messages,
         )
