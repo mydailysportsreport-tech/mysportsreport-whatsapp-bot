@@ -231,9 +231,11 @@ def parse_message(user_message, conversation_history=None, session_context=""):
 
     try:
         response = client.messages.create(
-            model="claude-sonnet-5",
+            model="claude-sonnet-5-5",
             max_tokens=1024,
-            thinking={"type": "disabled"},
+            # Sonnet 5.5 rejects "disabled"; "between_tools" is its lowest
+            # thinking setting and returns text only when no tools are sent.
+            thinking={"type": "between_tools"},
             system=system,
             messages=messages,
         )
