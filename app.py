@@ -217,6 +217,28 @@ def deactivate_subscriber(email=None, name=None):
 
 # ── GitHub Actions trigger ──
 
+def notify_admin_email(subject, body):
+    """Email the admin by dispatching the admin-notify workflow."""
+    if not GITHUB_TOKEN:
+        print("GITHUB_TOKEN not set, skipping admin email")
+        return False
+    url = f"https://api.github.com/repos/{GITHUB_REPO}/actions/workflows/admin-notify.yml/dispatches"
+    headers = {
+        "Authorization": f"Bearer {GITHUB_TOKEN}",
+        "Accept": "application/vnd.github.v3+json",
+    }
+    payload = {"ref": "main", "inputs": {"subject": subject[:200], "body": body[:60000]}}
+    try:
+        resp = requests.post(url, headers=headers, json=payload, timeout=15)
+        if resp.status_code == 204:
+            print(f"Admin email dispatched: {subject}")
+            return True
+        print(f"Admin email dispatch error: {resp.status_code} {resp.text}")
+    except Exception as e:
+        print(f"Admin email dispatch error: {e}")
+    return False
+
+
 def trigger_report_for_subscriber(subscriber_id):
     """Dispatch a GitHub Actions workflow to generate and email a single subscriber's report."""
     if not GITHUB_TOKEN:
@@ -682,6 +704,15 @@ def handle_message(phone, text):
                 who = f"phone {phone}"
             notify = f"💡 Feature request from {who}:\n\"{feature}\""
             send_whatsapp_message(ADMIN_PHONE, notify)
+        # WhatsApp only delivers to the admin inside Meta's 24h window, so
+        # also email via a GitHub workflow (uses the repo's SMTP secrets).
+        kids = conv.get("known_kids", [])
+        who = (", ".join(k["name"] for k in kids) + f" ({kids[0].get('email', 'unknown')})") if kids else f"phone {phone}"
+        notify_admin_email(
+            f"Feature request: {feature[:80]}",
+            f"Feature request from {who} (WhatsApp {phone}):\n\n{feature}\n\n"
+            f"Their message:\n{text}\n\nBot reply:\n{reply}",
+        )
 
     # Persist signup state so it survives server restarts
     pd = conv.get("pending_data", {})
